@@ -164,7 +164,7 @@ public class EntitlementServiceDateRangeTest {
 
 		Assertions.assertEquals(
 			"id,name,r_accountEntryToEntitlement_accountEntryId," +
-				"r_projectToEntitlement_c_projectERC",
+				"r_projectToEntitlement_c_projectERC,terminationStatus",
 			fieldsArgumentCaptor.getValue());
 
 		String filterString = filterStringArgumentCaptor.getValue();

@@ -8,7 +8,6 @@ package com.liferay.one;
 import com.liferay.headless.commerce.admin.catalog.client.dto.v1_0.Product;
 import com.liferay.headless.commerce.admin.catalog.client.dto.v1_0.ProductSpecification;
 import com.liferay.headless.commerce.admin.catalog.client.dto.v1_0.ProductVirtualSettingsFileEntry;
-import com.liferay.one.constants.EntitlementConstants;
 import com.liferay.one.constants.EnvironmentConstants;
 import com.liferay.one.constants.LicenseKeyGenerationConstants;
 import com.liferay.one.constants.ProductSpecificationConstants;
@@ -645,6 +644,12 @@ public class DXPEnvironmentsRestControllerTest {
 				"/dxp/products/" + _PRODUCT_EXTERNAL_REFERENCE_CODE +
 					"/virtual-entry/" + _VIRTUAL_ENTRY_ID + "/download"
 			));
+		Assertions.assertEquals(
+			EnvironmentConstants.MANIFEST_STATUS_ACTIVE,
+			addOnJSONObject.getString("status"));
+		Assertions.assertFalse(addOnJSONObject.has("terminationStatus"));
+
+		Assertions.assertFalse(jsonObject.has("dxpTerminationStatus"));
 
 		String licenseXML = new String(
 			Base64.getDecoder(
@@ -846,16 +851,14 @@ public class DXPEnvironmentsRestControllerTest {
 			(String)responseEntity.getBody());
 
 		Assertions.assertEquals(
-			EntitlementConstants.TERMINATION_STATUS_TERMINATED,
-			jsonObject.getString("dxpTerminationStatus"));
-		Assertions.assertEquals(
 			0,
 			jsonObject.getJSONArray(
 				"add-ons"
 			).length());
+		Assertions.assertFalse(jsonObject.has("dxpTerminationStatus"));
 		Assertions.assertFalse(jsonObject.has("licenseXML"));
 		Assertions.assertEquals(
-			EnvironmentConstants.MANIFEST_STATUS_INACTIVE,
+			EnvironmentConstants.MANIFEST_STATUS_DEACTIVATED,
 			jsonObject.getString("status"));
 
 		Mockito.verify(

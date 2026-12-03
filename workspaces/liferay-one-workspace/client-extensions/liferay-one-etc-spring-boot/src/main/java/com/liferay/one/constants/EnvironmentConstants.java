@@ -30,6 +30,8 @@ public class EnvironmentConstants {
 
 	public static final String MANIFEST_STATUS_ACTIVE = "active";
 
+	public static final String MANIFEST_STATUS_DEACTIVATED = "deactivated";
+
 	public static final String MANIFEST_STATUS_INACTIVE = "inactive";
 
 	public static final String OFFERING_AI_HUB = "AI Hub";

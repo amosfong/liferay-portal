@@ -312,17 +312,14 @@ public class DXPEnvironmentsRestController extends OneBaseRestController {
 		if (_isDeactivated(environment)) {
 			if (_log.isInfoEnabled()) {
 				_log.info(
-					StringBundler.concat(
-						"Serving a terminated manifest to deactivated ",
-						"environment ",
-						environment.getExternalReferenceCode()));
+					"Serving a deactivated manifest to environment " +
+						environment.getExternalReferenceCode());
 			}
 
-			JSONObject jsonObject = _getInactiveManifestJSONObject().put(
-				"dxpTerminationStatus",
-				EntitlementConstants.TERMINATION_STATUS_TERMINATED);
-
-			return ResponseEntity.ok(jsonObject.toString());
+			return ResponseEntity.ok(
+				_getUnlicensedManifestJSONObject(
+					EnvironmentConstants.MANIFEST_STATUS_DEACTIVATED
+				).toString());
 		}
 
 		JSONObject manifestJSONObject = _getManifestJSONObject(
@@ -338,7 +335,9 @@ public class DXPEnvironmentsRestController extends OneBaseRestController {
 			}
 
 			return ResponseEntity.ok(
-				_getInactiveManifestJSONObject().toString());
+				_getUnlicensedManifestJSONObject(
+					EnvironmentConstants.MANIFEST_STATUS_INACTIVE
+				).toString());
 		}
 
 		if (_log.isInfoEnabled()) {
@@ -986,8 +985,7 @@ public class DXPEnvironmentsRestController extends OneBaseRestController {
 					_commerceProductVirtualSettingsService.getSHA256Checksum(
 						productVirtualSettingsFileEntry.getSrc())
 				).put(
-					"terminationStatus",
-					addOn._entitlement.getTerminationStatus()
+					"status", EnvironmentConstants.MANIFEST_STATUS_ACTIVE
 				).put(
 					"version", productVirtualSettingsFileEntry.getVersion()
 				).put(
@@ -1016,15 +1014,6 @@ public class DXPEnvironmentsRestController extends OneBaseRestController {
 		}
 
 		return dxpEntitlement;
-	}
-
-	private JSONObject _getInactiveManifestJSONObject() {
-		return new JSONObject(
-		).put(
-			"add-ons", new JSONArray()
-		).put(
-			"status", EnvironmentConstants.MANIFEST_STATUS_INACTIVE
-		);
 	}
 
 	private JSONObject _getManifestJSONObject(
@@ -1101,8 +1090,6 @@ public class DXPEnvironmentsRestController extends OneBaseRestController {
 		return new JSONObject(
 		).put(
 			"add-ons", addOnsJSONArray
-		).put(
-			"dxpTerminationStatus", dxpEntitlement.getTerminationStatus()
 		).put(
 			"licenseXML",
 			encoder.encodeToString(licenseXML.getBytes(StandardCharsets.UTF_8))
@@ -1195,6 +1182,15 @@ public class DXPEnvironmentsRestController extends OneBaseRestController {
 		}
 
 		return index;
+	}
+
+	private JSONObject _getUnlicensedManifestJSONObject(String status) {
+		return new JSONObject(
+		).put(
+			"add-ons", new JSONArray()
+		).put(
+			"status", status
+		);
 	}
 
 	private boolean _hasAddOn(Environment environment, Product product)

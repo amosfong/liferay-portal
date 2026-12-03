@@ -385,15 +385,17 @@ public class EntitlementService extends OneBaseService {
 			return Collections.emptyList();
 		}
 
-		return getAllProjectedItems(
-			"/o/c/entitlements", _FIELDS_ACTIVE_ENTITLEMENTS_BY_NAMES,
-			_getActiveFilterString(
-				StringUtil.merge(
-					TransformUtil.transform(
-						names,
-						name -> "name eq '" + escapeODataString(name) + "'"),
-					" or ")),
-			Entitlement::new);
+		return _filterUnterminatedEntitlements(
+			getAllProjectedItems(
+				"/o/c/entitlements", _FIELDS_ACTIVE_ENTITLEMENTS_BY_NAMES,
+				_getActiveFilterString(
+					StringUtil.merge(
+						TransformUtil.transform(
+							names,
+							name ->
+								"name eq '" + escapeODataString(name) + "'"),
+						" or ")),
+				Entitlement::new));
 	}
 
 	public List<Entitlement> getActiveSelfServiceTrialEntitlements(
@@ -640,6 +642,17 @@ public class EntitlementService extends OneBaseService {
 	}
 
 	public boolean hasActiveEntitlement(
+			Collection<Long> accountEntryIds, List<String> names,
+			Collection<String> projectExternalReferenceCodes)
+		throws Exception {
+
+		List<Entitlement> entitlements = getActiveEntitlements(
+			accountEntryIds, names, projectExternalReferenceCodes);
+
+		return !entitlements.isEmpty();
+	}
+
+	public boolean hasActiveEntitlement(
 			String projectExternalReferenceCode, String... entitlementNames)
 		throws Exception {
 
@@ -652,6 +665,25 @@ public class EntitlementService extends OneBaseService {
 				"r_projectToEntitlement_c_projectERC eq '" +
 					escapeODataString(projectExternalReferenceCode) + "'",
 				Arrays.asList(entitlementNames)));
+
+		return !entitlements.isEmpty();
+	}
+
+	public boolean hasActiveUnassignedEntitlement(
+			long accountEntryId, List<String> names)
+		throws Exception {
+
+		if (names.isEmpty()) {
+			return false;
+		}
+
+		List<Entitlement> entitlements = _getActiveEntitlements(
+			_getEntitlementNamesFilterString(
+				StringBundler.concat(
+					"(r_accountEntryToEntitlement_accountEntryId eq '",
+					accountEntryId,
+					"') and (r_projectToEntitlement_c_projectId eq '0')"),
+				names));
 
 		return !entitlements.isEmpty();
 	}
@@ -678,49 +710,6 @@ public class EntitlementService extends OneBaseService {
 			"r_projectToEntitlement_c_projectERC eq '" +
 				escapeODataString(projectExternalReferenceCode) + "'",
 			Arrays.asList(entitlementNames));
-	}
-
-	public boolean hasUnterminatedActiveEntitlement(
-			Collection<Long> accountEntryIds, List<String> names,
-			Collection<String> projectExternalReferenceCodes)
-		throws Exception {
-
-		for (Entitlement entitlement :
-				getActiveEntitlements(
-					accountEntryIds, names, projectExternalReferenceCodes)) {
-
-			if (!entitlement.isTerminated()) {
-				return true;
-			}
-		}
-
-		return false;
-	}
-
-	public boolean hasUnterminatedActiveUnassignedEntitlement(
-			long accountEntryId, List<String> names)
-		throws Exception {
-
-		if (names.isEmpty()) {
-			return false;
-		}
-
-		for (Entitlement entitlement :
-				_getActiveEntitlements(
-					_getEntitlementNamesFilterString(
-						StringBundler.concat(
-							"(r_accountEntryToEntitlement_accountEntryId eq '",
-							accountEntryId,
-							"') and (r_projectToEntitlement_c_projectId eq ",
-							"'0')"),
-						names))) {
-
-			if (!entitlement.isTerminated()) {
-				return true;
-			}
-		}
-
-		return false;
 	}
 
 	public boolean isCustomer(long accountEntryId) throws Exception {
@@ -953,6 +942,17 @@ public class EntitlementService extends OneBaseService {
 		}
 	}
 
+	private List<Entitlement> _filterUnterminatedEntitlements(
+		List<Entitlement> entitlements) {
+
+		// An active entitlement is one that started, has not ended, and is
+		// not terminated. The meaning of a suspended entitlement is not
+		// defined yet, so it still counts as active.
+
+		return ListUtil.filter(
+			entitlements, entitlement -> !entitlement.isTerminated());
+	}
+
 	private void _generateEntitlements(Order order, OrderItem orderItem)
 		throws Exception {
 
@@ -1066,7 +1066,8 @@ public class EntitlementService extends OneBaseService {
 	private List<Entitlement> _getActiveEntitlements(String filterString)
 		throws Exception {
 
-		return getEntitlements(_getActiveFilterString(filterString));
+		return _filterUnterminatedEntitlements(
+			getEntitlements(_getActiveFilterString(filterString)));
 	}
 
 	private List<Entitlement> _getActiveEntitlements(
@@ -1362,7 +1363,7 @@ public class EntitlementService extends OneBaseService {
 
 	private static final String _FIELDS_ACTIVE_ENTITLEMENTS_BY_NAMES =
 		"id,name,r_accountEntryToEntitlement_accountEntryId," +
-			"r_projectToEntitlement_c_projectERC";
+			"r_projectToEntitlement_c_projectERC,terminationStatus";
 
 	private static final String _FIELDS_CUSTOMER =
 		"id,r_contractToEntitlement_c_contractId,terminationStatus";

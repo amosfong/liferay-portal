@@ -309,21 +309,14 @@ public class DXPEnvironmentsRestController extends OneBaseRestController {
 
 		_updateCheckIn(dxpVersion, environment);
 
-		if (_isDeactivated(environment)) {
-			if (_log.isInfoEnabled()) {
-				_log.info(
-					"Serving a deactivated manifest to environment " +
-						environment.getExternalReferenceCode());
-			}
+		String licenseStatus = EnvironmentConstants.LICENSE_STATUS_ACTIVE;
 
-			return ResponseEntity.ok(
-				_getUnlicensedManifestJSONObject(
-					EnvironmentConstants.MANIFEST_STATUS_DEACTIVATED
-				).toString());
+		if (_isDeactivated(environment)) {
+			licenseStatus = EnvironmentConstants.LICENSE_STATUS_DEACTIVATED;
 		}
 
 		JSONObject manifestJSONObject = _getManifestJSONObject(
-			dxpVersion, environment);
+			dxpVersion, environment, licenseStatus);
 
 		if (manifestJSONObject == null) {
 			if (_log.isInfoEnabled()) {
@@ -335,16 +328,17 @@ public class DXPEnvironmentsRestController extends OneBaseRestController {
 			}
 
 			return ResponseEntity.ok(
-				_getUnlicensedManifestJSONObject(
-					EnvironmentConstants.MANIFEST_STATUS_INACTIVE
+				new JSONObject(
+				).put(
+					"add-ons", new JSONArray()
 				).toString());
 		}
 
 		if (_log.isInfoEnabled()) {
 			_log.info(
 				StringBundler.concat(
-					"Serving the manifest of DXP ", dxpVersion,
-					" to environment ",
+					"Serving the ", licenseStatus, " manifest of DXP ",
+					dxpVersion, " to environment ",
 					environment.getExternalReferenceCode()));
 		}
 
@@ -594,7 +588,8 @@ public class DXPEnvironmentsRestController extends OneBaseRestController {
 		}
 
 		JSONObject manifestJSONObject = _getManifestJSONObject(
-			dxpVersion, environment, installationId);
+			dxpVersion, environment, installationId,
+			EnvironmentConstants.LICENSE_STATUS_ACTIVE);
 
 		if (manifestJSONObject == null) {
 			return _toResponseEntity(
@@ -831,33 +826,26 @@ public class DXPEnvironmentsRestController extends OneBaseRestController {
 	}
 
 	private String _generateAppLicenseXML(
-			String accountName, Date expirationDate, String productId,
-			String productName, Date startDate)
+			String accountName, Date expirationDate, String licenseStatus,
+			String productId, String productName, Date startDate)
 		throws Exception {
 
-		String description = productName + " DXP Installation";
-		String licenseEntryType = LicenseConstants.TYPE_ENTERPRISE;
-		int licenseVersion = LicenseVersion.getAppLicenseVersion();
-
-		String key = _licenseKeyGenerator.generateKey(
-			StringPool.BLANK, StringPool.BLANK, licenseEntryType,
-			licenseVersion, productName, productId, _APP_PRODUCT_VERSION,
-			accountName, 0, 0, 0, 0, 0, StringPool.BLANK, description,
-			StringPool.BLANK, StringPool.BLANK, StringPool.BLANK,
-			StringPool.BLANK, StringPool.BLANK, startDate, expirationDate);
+		Map<String, String> properties = _licenseKeyGenerator.getProperties(
+			StringPool.BLANK, StringPool.BLANK,
+			LicenseConstants.TYPE_ENTERPRISE,
+			LicenseVersion.getAppLicenseVersion(), productName, productId,
+			_APP_PRODUCT_VERSION, accountName, 0, 0, StringPool.BLANK,
+			productName + " DXP Installation", StringPool.BLANK, startDate,
+			expirationDate, licenseStatus);
 
 		return _licenseKeyExporter.toXML(
-			key, StringPool.BLANK, StringPool.BLANK, licenseEntryType,
-			licenseVersion, productName, productId, _APP_PRODUCT_VERSION,
-			accountName, 0, 0, 0, 0, 0, StringPool.BLANK, description,
-			StringPool.BLANK, StringPool.BLANK, StringPool.BLANK,
-			StringPool.BLANK, StringPool.BLANK, startDate, expirationDate);
+			_licenseKeyGenerator.encrypt(properties), properties);
 	}
 
 	private String _generateDXPLicenseXML(
 			String accountName, String environmentType, Date expirationDate,
-			String installationId, int maxClusterNodes, String owner,
-			String productVersion, String sizing, Date startDate)
+			String installationId, String licenseStatus, int maxClusterNodes,
+			String owner, String productVersion, String sizing, Date startDate)
 		throws Exception {
 
 		String productName = _productNames.get(environmentType);
@@ -867,7 +855,7 @@ public class DXPEnvironmentsRestController extends OneBaseRestController {
 			LicenseVersion.getInstallationLicenseVersion(), productName,
 			LicenseConstants.PRODUCT_ID_PORTAL, productVersion, owner,
 			maxClusterNodes, 0, sizing, "DXP Self-Hosted", installationId,
-			startDate, expirationDate);
+			startDate, expirationDate, licenseStatus);
 
 		return _licenseKeyExporter.toXML(
 			_licenseKeyGenerator.encrypt(properties), properties);
@@ -985,8 +973,6 @@ public class DXPEnvironmentsRestController extends OneBaseRestController {
 					_commerceProductVirtualSettingsService.getSHA256Checksum(
 						productVirtualSettingsFileEntry.getSrc())
 				).put(
-					"status", EnvironmentConstants.MANIFEST_STATUS_ACTIVE
-				).put(
 					"version", productVirtualSettingsFileEntry.getVersion()
 				).put(
 					"virtualEntryId", productVirtualSettingsFileEntry.getId()
@@ -1017,15 +1003,17 @@ public class DXPEnvironmentsRestController extends OneBaseRestController {
 	}
 
 	private JSONObject _getManifestJSONObject(
-			String dxpVersion, Environment environment)
+			String dxpVersion, Environment environment, String licenseStatus)
 		throws Exception {
 
 		return _getManifestJSONObject(
-			dxpVersion, environment, environment.getExternalEnvironmentId());
+			dxpVersion, environment, environment.getExternalEnvironmentId(),
+			licenseStatus);
 	}
 
 	private JSONObject _getManifestJSONObject(
-			String dxpVersion, Environment environment, String installationId)
+			String dxpVersion, Environment environment, String installationId,
+			String licenseStatus)
 		throws Exception {
 
 		List<Entitlement> entitlements = _getActiveEntitlements(environment);
@@ -1066,7 +1054,7 @@ public class DXPEnvironmentsRestController extends OneBaseRestController {
 
 			licenseXMLs.add(
 				_generateAppLicenseXML(
-					projectName, expirationDate,
+					projectName, expirationDate, licenseStatus,
 					addOnJSONObject.getString("productId"),
 					addOnJSONObject.getString("productName"), startDate));
 		}
@@ -1077,7 +1065,7 @@ public class DXPEnvironmentsRestController extends OneBaseRestController {
 		licenseXMLs.add(
 			_generateDXPLicenseXML(
 				projectName, environment.getType(), expirationDate,
-				installationId, maxClusterNodes,
+				installationId, licenseStatus, maxClusterNodes,
 				environment.getExternalReferenceCode(),
 				ProductVersion.extractQuarterlyRelease(dxpVersion),
 				_getSizing(entitlements, environment.getType()), startDate));
@@ -1095,8 +1083,6 @@ public class DXPEnvironmentsRestController extends OneBaseRestController {
 			encoder.encodeToString(licenseXML.getBytes(StandardCharsets.UTF_8))
 		).put(
 			"maxClusterNodes", maxClusterNodes
-		).put(
-			"status", EnvironmentConstants.MANIFEST_STATUS_ACTIVE
 		);
 	}
 
@@ -1182,15 +1168,6 @@ public class DXPEnvironmentsRestController extends OneBaseRestController {
 		}
 
 		return index;
-	}
-
-	private JSONObject _getUnlicensedManifestJSONObject(String status) {
-		return new JSONObject(
-		).put(
-			"add-ons", new JSONArray()
-		).put(
-			"status", status
-		);
 	}
 
 	private boolean _hasAddOn(Environment environment, Product product)

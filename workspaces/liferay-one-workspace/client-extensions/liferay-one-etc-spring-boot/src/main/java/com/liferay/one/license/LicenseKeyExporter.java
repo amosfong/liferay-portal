@@ -531,6 +531,12 @@ public class LicenseKeyExporter {
 			_addElement(rootElement, "instance-size", instanceSize);
 		}
 
+		String status = properties.get("status");
+
+		if (Validator.isNotNull(status)) {
+			_addElement(rootElement, "status", status);
+		}
+
 		if (!aggregate) {
 			if (licenseEntryType.equals(LicenseConstants.TYPE_CLUSTER) ||
 				licenseEntryType.equals(LicenseConstants.TYPE_LIMITED) ||

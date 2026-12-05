@@ -164,10 +164,14 @@ public class EntitlementServiceDateRangeTest {
 
 		Assertions.assertEquals(
 			"id,name,r_accountEntryToEntitlement_accountEntryId," +
-				"r_projectToEntitlement_c_projectERC,terminationStatus",
+				"r_projectToEntitlement_c_projectERC",
 			fieldsArgumentCaptor.getValue());
 
 		String filterString = filterStringArgumentCaptor.getValue();
+
+		Assertions.assertTrue(
+			filterString.contains(_FILTER_STRING_TERMINATION_STATUS),
+			filterString);
 
 		Assertions.assertTrue(
 			filterString.startsWith("((effectiveEndDate ge "), filterString);
@@ -429,5 +433,8 @@ public class EntitlementServiceDateRangeTest {
 				"id", entitlementId
 			));
 	}
+
+	private static final String _FILTER_STRING_TERMINATION_STATUS =
+		"(terminationStatus eq null or terminationStatus ne 'terminated')";
 
 }

@@ -675,6 +675,35 @@ public class DXPEnvironmentsRestControllerTest {
 	}
 
 	@Test
+	public void testPostDXPInstallationsActivationWithoutActivationCode()
+		throws Exception {
+
+		InvalidDXPRequestException invalidDXPRequestException =
+			Assertions.assertThrows(
+				InvalidDXPRequestException.class,
+				() ->
+					_dxpEnvironmentsRestController.
+						postDXPInstallationsActivation(
+							_installationId,
+							_createSignedJWT(
+								_keyPair,
+								new JWTClaimsSet.Builder(
+								).claim(
+									"installationId", _installationId
+								).claim(
+									"publicKey", _getPublicKey(_keyPair)
+								).expirationTime(
+									_getExpirationDate()
+								).build())));
+
+		Assertions.assertEquals(
+			"The activation code is required",
+			invalidDXPRequestException.getMessage());
+
+		_verifyNotActivated();
+	}
+
+	@Test
 	public void testPostDXPInstallationsManifest() throws Exception {
 		_mockActivatedInstallation(_keyPair);
 		_mockAddOn();
@@ -1169,9 +1198,7 @@ public class DXPEnvironmentsRestControllerTest {
 
 		_mockActivatedInstallation(_keyPair);
 
-		for (String dxpVersion :
-				new String[] {"2026.q4.1", "7.4.13", StringPool.BLANK}) {
-
+		for (String dxpVersion : new String[] {"2026.q4.1", "7.4.13"}) {
 			InvalidDXPRequestException invalidDXPRequestException =
 				Assertions.assertThrows(
 					InvalidDXPRequestException.class,
@@ -1183,6 +1210,28 @@ public class DXPEnvironmentsRestControllerTest {
 
 			Assertions.assertEquals(
 				"DXP version " + dxpVersion + " is not supported",
+				invalidDXPRequestException.getMessage());
+		}
+	}
+
+	@Test
+	public void testPostDXPInstallationsManifestWithoutDXPVersion()
+		throws Exception {
+
+		_mockActivatedInstallation(_keyPair);
+
+		for (String dxpVersion : new String[] {null, StringPool.BLANK}) {
+			InvalidDXPRequestException invalidDXPRequestException =
+				Assertions.assertThrows(
+					InvalidDXPRequestException.class,
+					() ->
+						_dxpEnvironmentsRestController.
+							postDXPInstallationsManifest(
+								_installationId,
+								_createSignedBody(_keyPair, dxpVersion)));
+
+			Assertions.assertEquals(
+				"The DXP version is required",
 				invalidDXPRequestException.getMessage());
 		}
 	}
@@ -1414,11 +1463,15 @@ public class DXPEnvironmentsRestControllerTest {
 			InvalidSignatureException.class,
 			() -> _postProjectsDXPOfflineActivationBundle("not.a.token"));
 
-		ResponseEntity<?> responseEntity =
-			_postProjectsDXPOfflineActivationBundle(StringPool.BLANK);
+		InvalidDXPRequestException invalidDXPRequestException =
+			Assertions.assertThrows(
+				InvalidDXPRequestException.class,
+				() -> _postProjectsDXPOfflineActivationBundle(
+					StringPool.BLANK));
 
 		Assertions.assertEquals(
-			HttpStatus.BAD_REQUEST, responseEntity.getStatusCode());
+			"The activation token is required",
+			invalidDXPRequestException.getMessage());
 
 		_verifyNotActivated();
 	}

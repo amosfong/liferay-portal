@@ -309,7 +309,7 @@ public class DXPEnvironmentsRestController extends OneBaseRestController {
 		_updateCheckIn(dxpVersion, environment);
 
 		JSONObject manifestJSONObject = _getManifestJSONObject(
-			dxpVersion, environment);
+			dxpVersion, environment, installationId);
 
 		if (manifestJSONObject == null) {
 			return _toResponseEntity(
@@ -1005,14 +1005,6 @@ public class DXPEnvironmentsRestController extends OneBaseRestController {
 		}
 
 		return EnvironmentConstants.LICENSE_STATUS_ACTIVE;
-	}
-
-	private JSONObject _getManifestJSONObject(
-			String dxpVersion, Environment environment)
-		throws Exception {
-
-		return _getManifestJSONObject(
-			dxpVersion, environment, environment.getExternalEnvironmentId());
 	}
 
 	private JSONObject _getManifestJSONObject(

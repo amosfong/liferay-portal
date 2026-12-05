@@ -385,10 +385,10 @@ public class EntitlementService extends OneBaseService {
 			return Collections.emptyList();
 		}
 
-		return _filterUnterminatedEntitlements(
+		return _filterTerminatedEntitlements(
 			getAllProjectedItems(
 				"/o/c/entitlements", _FIELDS_ACTIVE_ENTITLEMENTS_BY_NAMES,
-				_getActiveFilterString(
+				_getInTermFilterString(
 					StringUtil.merge(
 						TransformUtil.transform(
 							names,
@@ -942,12 +942,8 @@ public class EntitlementService extends OneBaseService {
 		}
 	}
 
-	private List<Entitlement> _filterUnterminatedEntitlements(
+	private List<Entitlement> _filterTerminatedEntitlements(
 		List<Entitlement> entitlements) {
-
-		// An active entitlement is one that started, has not ended, and is
-		// not terminated. The meaning of a suspended entitlement is not
-		// defined yet, so it still counts as active.
 
 		return ListUtil.filter(
 			entitlements, entitlement -> !entitlement.isTerminated());
@@ -1066,8 +1062,8 @@ public class EntitlementService extends OneBaseService {
 	private List<Entitlement> _getActiveEntitlements(String filterString)
 		throws Exception {
 
-		return _filterUnterminatedEntitlements(
-			getEntitlements(_getActiveFilterString(filterString)));
+		return _filterTerminatedEntitlements(
+			getEntitlements(_getInTermFilterString(filterString)));
 	}
 
 	private List<Entitlement> _getActiveEntitlements(
@@ -1090,17 +1086,6 @@ public class EntitlementService extends OneBaseService {
 		}
 
 		return entitlements;
-	}
-
-	private String _getActiveFilterString(String filterString) {
-		Instant instant = Instant.now(
-		).truncatedTo(
-			ChronoUnit.MILLIS
-		);
-
-		return StringBundler.concat(
-			_getUnexpiredFilterString(instant), " and (", filterString,
-			") and (startDate eq null or startDate le ", instant, ")");
 	}
 
 	private String _getEntitlementNamesFilterString(
@@ -1141,6 +1126,17 @@ public class EntitlementService extends OneBaseService {
 		}
 
 		return EntitlementConstants.STATE_ACTIVE;
+	}
+
+	private String _getInTermFilterString(String filterString) {
+		Instant instant = Instant.now(
+		).truncatedTo(
+			ChronoUnit.MILLIS
+		);
+
+		return StringBundler.concat(
+			_getUnexpiredFilterString(instant), " and (", filterString,
+			") and (startDate eq null or startDate le ", instant, ")");
 	}
 
 	private Instant _getLatestInstant(

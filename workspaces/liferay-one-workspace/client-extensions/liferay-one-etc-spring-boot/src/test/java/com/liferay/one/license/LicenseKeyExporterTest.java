@@ -196,7 +196,7 @@ public class LicenseKeyExporterTest {
 		LicenseKeyGenerator licenseKeyGenerator = new LicenseKeyGenerator();
 
 		JSONObject jsonObject = XML.toJSONObject(
-			_licenseKeyExporter.toXML(
+			_licenseKeyExporter.toXMLVersion7(
 				"TESTKEY",
 				licenseKeyGenerator.getProperties(
 					"", "", LicenseConstants.TYPE_ENTERPRISE, 3,
@@ -222,7 +222,7 @@ public class LicenseKeyExporterTest {
 		LicenseKeyGenerator licenseKeyGenerator = new LicenseKeyGenerator();
 
 		JSONObject jsonObject = XML.toJSONObject(
-			_licenseKeyExporter.toXML(
+			_licenseKeyExporter.toXMLVersion7(
 				"TESTKEY",
 				licenseKeyGenerator.getProperties(
 					"Acme Corp", "DXP Production",
@@ -271,7 +271,7 @@ public class LicenseKeyExporterTest {
 		LicenseKeyGenerator licenseKeyGenerator = new LicenseKeyGenerator();
 
 		JSONObject jsonObject = XML.toJSONObject(
-			_licenseKeyExporter.toXML(
+			_licenseKeyExporter.toXMLVersion7(
 				"TESTKEY",
 				licenseKeyGenerator.getProperties(
 					"Acme Corp", "DXP Production",

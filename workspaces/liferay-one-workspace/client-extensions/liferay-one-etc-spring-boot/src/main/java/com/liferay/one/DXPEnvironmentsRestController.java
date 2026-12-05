@@ -543,7 +543,7 @@ public class DXPEnvironmentsRestController extends OneBaseRestController {
 
 		if (_isDeactivated(environment)) {
 			return _toResponseEntity(
-				HttpStatus.CONFLICT, "The activation code is deactivated");
+				HttpStatus.NOT_FOUND, "The activation code is deactivated");
 		}
 
 		boolean pending = Objects.equals(
@@ -639,7 +639,7 @@ public class DXPEnvironmentsRestController extends OneBaseRestController {
 
 		if (_isDeactivated(environment)) {
 			return _toResponseEntity(
-				HttpStatus.CONFLICT, "The activation code is deactivated");
+				HttpStatus.NOT_FOUND, "The activation code is deactivated");
 		}
 
 		if (!Objects.equals(

@@ -317,14 +317,6 @@ public class DXPEnvironmentsRestController extends OneBaseRestController {
 				"The project does not have a DXP entitlement");
 		}
 
-		if (_log.isInfoEnabled()) {
-			_log.info(
-				StringBundler.concat(
-					"Serving the manifest of DXP ", dxpVersion,
-					" to environment ",
-					environment.getExternalReferenceCode()));
-		}
-
 		return ResponseEntity.ok(manifestJSONObject.toString());
 	}
 

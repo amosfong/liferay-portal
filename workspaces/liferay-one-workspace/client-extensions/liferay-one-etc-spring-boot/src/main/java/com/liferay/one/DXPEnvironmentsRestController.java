@@ -35,7 +35,6 @@ import com.liferay.one.util.ClusterNodesUtil;
 import com.liferay.one.util.CommerceProductUtil;
 import com.liferay.one.util.JWTSignatureValidator;
 import com.liferay.one.util.KeyedLock;
-import com.liferay.petra.function.transform.TransformUtil;
 import com.liferay.petra.string.StringBundler;
 import com.liferay.petra.string.StringPool;
 import com.liferay.portal.ee.license.shared.LicenseConstants;
@@ -1148,28 +1147,39 @@ public class DXPEnvironmentsRestController extends OneBaseRestController {
 			return null;
 		}
 
-		List<Environment> environments = new ArrayList<>(
+		List<Environment> activeEnvironments =
 			_environmentService.getDXPEnvironmentsByInstallationId(
 				EnvironmentConstants.ACTIVATION_MODE_ONLINE,
-				EnvironmentConstants.ACTIVATION_STATUS_ACTIVE, installationId));
+				EnvironmentConstants.ACTIVATION_STATUS_ACTIVE, installationId);
 
-		environments.addAll(
+		for (Environment environment : activeEnvironments) {
+			if (_jwtSignatureValidator.isSignedBy(
+					environment.getPublicKey(), signedJWT)) {
+
+				return environment;
+			}
+		}
+
+		List<Environment> inactiveEnvironments =
 			_environmentService.getDXPEnvironmentsByInstallationId(
 				EnvironmentConstants.ACTIVATION_MODE_ONLINE,
 				EnvironmentConstants.ACTIVATION_STATUS_INACTIVE,
-				installationId));
+				installationId);
 
-		if (environments.isEmpty()) {
+		for (Environment environment : inactiveEnvironments) {
+			if (_jwtSignatureValidator.isSignedBy(
+					environment.getPublicKey(), signedJWT)) {
+
+				return environment;
+			}
+		}
+
+		if (activeEnvironments.isEmpty() && inactiveEnvironments.isEmpty()) {
 			return null;
 		}
 
-		List<String> publicKeys = TransformUtil.transform(
-			environments, Environment::getPublicKey);
-
-		return environments.get(
-			publicKeys.indexOf(
-				_jwtSignatureValidator.getSigningPublicKey(
-					publicKeys, signedJWT)));
+		throw new InvalidSignatureException(
+			"The signature does not match the installation");
 	}
 
 	private String _getSizing(

@@ -833,7 +833,7 @@ public class DXPEnvironmentsRestController extends OneBaseRestController {
 			productName + " DXP Installation", StringPool.BLANK, startDate,
 			expirationDate, licenseStatus);
 
-		return _licenseKeyExporter.toXML(
+		return _licenseKeyExporter.toXMLVersion7(
 			_licenseKeyGenerator.encrypt(properties), properties);
 	}
 
@@ -852,7 +852,7 @@ public class DXPEnvironmentsRestController extends OneBaseRestController {
 			maxClusterNodes, 0, sizing, "DXP Self-Hosted", installationId,
 			startDate, expirationDate, licenseStatus);
 
-		return _licenseKeyExporter.toXML(
+		return _licenseKeyExporter.toXMLVersion7(
 			_licenseKeyGenerator.encrypt(properties), properties);
 	}
 

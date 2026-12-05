@@ -192,6 +192,32 @@ public class LicenseKeyExporterTest {
 	}
 
 	@Test
+	public void testToXMLWritesAVersion7AppLicense() throws Exception {
+		LicenseKeyGenerator licenseKeyGenerator = new LicenseKeyGenerator();
+
+		JSONObject jsonObject = XML.toJSONObject(
+			_licenseKeyExporter.toXML(
+				"TESTKEY",
+				licenseKeyGenerator.getProperties(
+					"", "", LicenseConstants.TYPE_ENTERPRISE, 3,
+					"Liferay Commerce", "APP-ENTRY-UUID", "1", "Acme Corp", 0,
+					0, "", "Liferay Commerce DXP Installation", "",
+					new Date(1000000000000L), new Date(2000000000000L),
+					"active")));
+
+		JSONObject licenseJSONObject = jsonObject.getJSONObject("license");
+
+		Assertions.assertEquals(
+			"APP-ENTRY-UUID", licenseJSONObject.getString("product-id"));
+		Assertions.assertEquals(
+			"active", licenseJSONObject.getString("status"));
+		Assertions.assertFalse(licenseJSONObject.has("account-name"));
+		Assertions.assertFalse(licenseJSONObject.has("installation-id"));
+		Assertions.assertFalse(licenseJSONObject.has("license-name"));
+		Assertions.assertFalse(licenseJSONObject.has("max-cluster-nodes"));
+	}
+
+	@Test
 	public void testToXMLWritesAVersion7ProductionLicense() throws Exception {
 		LicenseKeyGenerator licenseKeyGenerator = new LicenseKeyGenerator();
 

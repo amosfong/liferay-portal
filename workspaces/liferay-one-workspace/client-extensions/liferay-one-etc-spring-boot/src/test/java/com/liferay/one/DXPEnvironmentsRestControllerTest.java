@@ -13,6 +13,7 @@ import com.liferay.one.constants.EnvironmentConstants;
 import com.liferay.one.constants.LicenseKeyGenerationConstants;
 import com.liferay.one.constants.ProductSpecificationConstants;
 import com.liferay.one.exception.ExpiredActivationTokenException;
+import com.liferay.one.exception.InvalidDXPRequestException;
 import com.liferay.one.exception.InvalidSignatureException;
 import com.liferay.one.license.LicenseKeyExporter;
 import com.liferay.one.license.LicenseKeyGenerator;
@@ -379,7 +380,28 @@ public class DXPEnvironmentsRestControllerTest {
 				principalException.getMessage(), problemDetail.getDetail());
 		}
 
+		InvalidDXPRequestException invalidDXPRequestException =
+			new InvalidDXPRequestException("Invalid DXP request");
+
 		Method method = exceptionHandlerMethodResolver.resolveMethodByThrowable(
+			invalidDXPRequestException);
+
+		Assertions.assertEquals(
+			DXPEnvironmentsRestController.class, method.getDeclaringClass());
+
+		ResponseEntity<?> responseEntity =
+			_dxpEnvironmentsRestController.handleException(
+				invalidDXPRequestException);
+
+		Assertions.assertEquals(
+			HttpStatus.BAD_REQUEST, responseEntity.getStatusCode());
+
+		ProblemDetail problemDetail = (ProblemDetail)responseEntity.getBody();
+
+		Assertions.assertEquals(
+			invalidDXPRequestException.getMessage(), problemDetail.getDetail());
+
+		method = exceptionHandlerMethodResolver.resolveMethodByThrowable(
 			new PrincipalException());
 
 		Assertions.assertEquals(
@@ -478,13 +500,11 @@ public class DXPEnvironmentsRestControllerTest {
 
 		_mockEnvironmentByActivationCode(_createPendingEnvironment());
 
-		ResponseEntity<?> responseEntity =
-			_dxpEnvironmentsRestController.postDXPInstallationsActivation(
+		Assertions.assertThrows(
+			InvalidDXPRequestException.class,
+			() -> _dxpEnvironmentsRestController.postDXPInstallationsActivation(
 				"ANOTHER-INSTALLATION",
-				_createActivationBody(_keyPair, _keyPair));
-
-		Assertions.assertEquals(
-			HttpStatus.BAD_REQUEST, responseEntity.getStatusCode());
+				_createActivationBody(_keyPair, _keyPair)));
 
 		_verifyNotActivated();
 	}
@@ -729,13 +749,11 @@ public class DXPEnvironmentsRestControllerTest {
 					_getPublicKey(_keyPair)))
 		);
 
-		ResponseEntity<?> responseEntity =
-			_dxpEnvironmentsRestController.postDXPInstallationsManifest(
+		Assertions.assertThrows(
+			InvalidDXPRequestException.class,
+			() -> _dxpEnvironmentsRestController.postDXPInstallationsManifest(
 				"ANOTHER-INSTALLATION",
-				_createSignedBody(_keyPair, "2027.q1.0"));
-
-		Assertions.assertEquals(
-			HttpStatus.BAD_REQUEST, responseEntity.getStatusCode());
+				_createSignedBody(_keyPair, "2027.q1.0")));
 	}
 
 	@Test
@@ -1116,13 +1134,18 @@ public class DXPEnvironmentsRestControllerTest {
 		for (String dxpVersion :
 				new String[] {"2026.q4.1", "7.4.13", StringPool.BLANK}) {
 
-			ResponseEntity<?> responseEntity =
-				_dxpEnvironmentsRestController.postDXPInstallationsManifest(
-					_INSTALLATION_ID, _createSignedBody(_keyPair, dxpVersion));
+			InvalidDXPRequestException invalidDXPRequestException =
+				Assertions.assertThrows(
+					InvalidDXPRequestException.class,
+					() ->
+						_dxpEnvironmentsRestController.
+							postDXPInstallationsManifest(
+								_INSTALLATION_ID,
+								_createSignedBody(_keyPair, dxpVersion)));
 
 			Assertions.assertEquals(
-				HttpStatus.BAD_REQUEST, responseEntity.getStatusCode(),
-				dxpVersion);
+				"DXP version " + dxpVersion + " is not supported",
+				invalidDXPRequestException.getMessage());
 		}
 	}
 

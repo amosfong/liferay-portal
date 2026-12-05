@@ -312,7 +312,7 @@ public class DXPEnvironmentsRestController extends OneBaseRestController {
 		_updateCheckIn(dxpVersion, environment);
 
 		JSONObject manifestJSONObject = _getManifestJSONObject(
-			_isDeactivated(environment), dxpVersion, environment);
+			dxpVersion, environment);
 
 		if (manifestJSONObject == null) {
 			return _toResponseEntity(
@@ -574,7 +574,7 @@ public class DXPEnvironmentsRestController extends OneBaseRestController {
 		}
 
 		JSONObject manifestJSONObject = _getManifestJSONObject(
-			false, dxpVersion, environment, installationId);
+			dxpVersion, environment, installationId);
 
 		if (manifestJSONObject == null) {
 			return _toResponseEntity(
@@ -1002,9 +1002,9 @@ public class DXPEnvironmentsRestController extends OneBaseRestController {
 	}
 
 	private String _getLicenseStatus(
-		boolean deactivated, Entitlement entitlement) {
+		Entitlement entitlement, Environment environment) {
 
-		if (deactivated) {
+		if (_isDeactivated(environment)) {
 			return EnvironmentConstants.LICENSE_STATUS_DEACTIVATED;
 		}
 
@@ -1031,17 +1031,15 @@ public class DXPEnvironmentsRestController extends OneBaseRestController {
 	}
 
 	private JSONObject _getManifestJSONObject(
-			boolean deactivated, String dxpVersion, Environment environment)
+			String dxpVersion, Environment environment)
 		throws Exception {
 
 		return _getManifestJSONObject(
-			deactivated, dxpVersion, environment,
-			environment.getExternalEnvironmentId());
+			dxpVersion, environment, environment.getExternalEnvironmentId());
 	}
 
 	private JSONObject _getManifestJSONObject(
-			boolean deactivated, String dxpVersion, Environment environment,
-			String installationId)
+			String dxpVersion, Environment environment, String installationId)
 		throws Exception {
 
 		List<Entitlement> entitlements = _getEntitlements(environment);
@@ -1093,7 +1091,7 @@ public class DXPEnvironmentsRestController extends OneBaseRestController {
 				_generateAppLicenseXML(
 					projectName, expirationDate,
 					_getLicenseStatus(
-						deactivated, addOnEntitlements.get(productId)),
+						addOnEntitlements.get(productId), environment),
 					productId, addOnJSONObject.getString("productName"),
 					startDate));
 		}
@@ -1110,7 +1108,7 @@ public class DXPEnvironmentsRestController extends OneBaseRestController {
 		licenseXMLs.add(
 			_generateDXPLicenseXML(
 				projectName, environment.getType(), expirationDate,
-				installationId, _getLicenseStatus(deactivated, dxpEntitlement),
+				installationId, _getLicenseStatus(dxpEntitlement, environment),
 				maxClusterNodes, environment.getExternalReferenceCode(),
 				ProductVersion.extractQuarterlyRelease(dxpVersion),
 				_getSizing(dxpLicenseEntitlements, environment.getType()),

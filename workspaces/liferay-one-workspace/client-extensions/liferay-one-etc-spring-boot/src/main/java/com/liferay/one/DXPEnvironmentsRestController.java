@@ -302,7 +302,7 @@ public class DXPEnvironmentsRestController extends OneBaseRestController {
 
 		if (environment == null) {
 			return _toResponseEntity(
-				HttpStatus.NOT_FOUND, "The installation is not activated");
+				HttpStatus.NOT_FOUND, "The installation is not registered");
 		}
 
 		_updateCheckIn(dxpVersion, environment);
@@ -344,7 +344,7 @@ public class DXPEnvironmentsRestController extends OneBaseRestController {
 
 		if (environment == null) {
 			return _toResponseEntity(
-				HttpStatus.NOT_FOUND, "The installation is not activated");
+				HttpStatus.NOT_FOUND, "The installation is not registered");
 		}
 
 		Product product = _commerceProductService.fetchProduct(

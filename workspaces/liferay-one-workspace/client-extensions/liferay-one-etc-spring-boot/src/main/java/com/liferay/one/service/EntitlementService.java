@@ -385,17 +385,15 @@ public class EntitlementService extends OneBaseService {
 			return Collections.emptyList();
 		}
 
-		return _filterTerminatedEntitlements(
-			getAllProjectedItems(
-				"/o/c/entitlements", _FIELDS_ACTIVE_ENTITLEMENTS_BY_NAMES,
-				_getInTermFilterString(
-					StringUtil.merge(
-						TransformUtil.transform(
-							names,
-							name ->
-								"name eq '" + escapeODataString(name) + "'"),
-						" or ")),
-				Entitlement::new));
+		return getAllProjectedItems(
+			"/o/c/entitlements", _FIELDS_ACTIVE_ENTITLEMENTS_BY_NAMES,
+			_getActiveFilterString(
+				StringUtil.merge(
+					TransformUtil.transform(
+						names,
+						name -> "name eq '" + escapeODataString(name) + "'"),
+					" or ")),
+			Entitlement::new);
 	}
 
 	public List<Entitlement> getActiveSelfServiceTrialEntitlements(
@@ -951,13 +949,6 @@ public class EntitlementService extends OneBaseService {
 		}
 	}
 
-	private List<Entitlement> _filterTerminatedEntitlements(
-		List<Entitlement> entitlements) {
-
-		return ListUtil.filter(
-			entitlements, entitlement -> !entitlement.isTerminated());
-	}
-
 	private void _generateEntitlements(Order order, OrderItem orderItem)
 		throws Exception {
 
@@ -1071,8 +1062,7 @@ public class EntitlementService extends OneBaseService {
 	private List<Entitlement> _getActiveEntitlements(String filterString)
 		throws Exception {
 
-		return _filterTerminatedEntitlements(
-			getEntitlements(_getInTermFilterString(filterString)));
+		return getEntitlements(_getActiveFilterString(filterString));
 	}
 
 	private List<Entitlement> _getActiveEntitlements(
@@ -1095,6 +1085,13 @@ public class EntitlementService extends OneBaseService {
 		}
 
 		return entitlements;
+	}
+
+	private String _getActiveFilterString(String filterString) {
+		return StringBundler.concat(
+			_getInTermFilterString(filterString),
+			" and (terminationStatus eq null or terminationStatus ne '",
+			EntitlementConstants.TERMINATION_STATUS_TERMINATED, "')");
 	}
 
 	private String _getEntitlementNamesFilterString(
@@ -1368,7 +1365,7 @@ public class EntitlementService extends OneBaseService {
 
 	private static final String _FIELDS_ACTIVE_ENTITLEMENTS_BY_NAMES =
 		"id,name,r_accountEntryToEntitlement_accountEntryId," +
-			"r_projectToEntitlement_c_projectERC,terminationStatus";
+			"r_projectToEntitlement_c_projectERC";
 
 	private static final String _FIELDS_CUSTOMER =
 		"id,r_contractToEntitlement_c_contractId,terminationStatus";

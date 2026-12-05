@@ -276,6 +276,11 @@ public class DXPEnvironmentsRestController extends OneBaseRestController {
 
 		String publicKey = jwtClaimsSet.getStringClaim("publicKey");
 
+		if (!_isInstallationPublicKey(installationId, publicKey)) {
+			throw new InvalidSignatureException(
+				"The installation ID does not match the public key");
+		}
+
 		return _keyedLock.withLock(
 			_getActivationCodeLockKey(activationCode),
 			() -> _activateOnline(activationCode, installationId, publicKey));

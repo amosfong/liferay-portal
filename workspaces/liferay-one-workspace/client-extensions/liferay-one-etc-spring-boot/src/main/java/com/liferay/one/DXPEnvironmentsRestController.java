@@ -261,25 +261,19 @@ public class DXPEnvironmentsRestController extends OneBaseRestController {
 
 		SignedJWT signedJWT = SignedJWT.parse(body);
 
-		_jwtSignatureValidator.validateSignature(signedJWT);
-
 		JWTClaimsSet jwtClaimsSet = signedJWT.getJWTClaimsSet();
 
-		_verifyInstallationId(installationId, jwtClaimsSet);
-
 		String activationCode = jwtClaimsSet.getStringClaim("activationCode");
-
-		if (Validator.isNull(activationCode)) {
-			return _toResponseEntity(
-				HttpStatus.BAD_REQUEST, "The activation code is required");
-		}
-
 		String publicKey = jwtClaimsSet.getStringClaim("publicKey");
 
-		if (!_isInstallationPublicKey(installationId, publicKey)) {
-			throw new InvalidSignatureException(
-				"The installation ID does not match the public key");
-		}
+		_validateNotNull("activation code", activationCode);
+		_validateNotNull("installation ID", installationId);
+		_validateNotNull("public key", publicKey);
+
+		_jwtSignatureValidator.validateSignature(signedJWT);
+
+		_validateInstallationId(installationId, jwtClaimsSet);
+		_validateInstallationPublicKey(installationId, publicKey);
 
 		return _keyedLock.withLock(
 			_getActivationCodeLockKey(activationCode),
@@ -291,15 +285,18 @@ public class DXPEnvironmentsRestController extends OneBaseRestController {
 			@PathVariable String installationId, @RequestBody String body)
 		throws Exception {
 
+		_validateNotNull("installation ID", installationId);
+
 		SignedJWT signedJWT = SignedJWT.parse(body);
 
 		JWTClaimsSet jwtClaimsSet = signedJWT.getJWTClaimsSet();
 
-		_verifyInstallationId(installationId, jwtClaimsSet);
-
 		String dxpVersion = jwtClaimsSet.getStringClaim("dxpVersion");
 
-		_verifyDXPVersion(dxpVersion);
+		_validateNotNull("DXP version", dxpVersion);
+
+		_validateInstallationId(installationId, jwtClaimsSet);
+		_validateDXPVersion(dxpVersion);
 
 		Environment environment = _getSigningEnvironment(
 			installationId, signedJWT);
@@ -343,8 +340,12 @@ public class DXPEnvironmentsRestController extends OneBaseRestController {
 
 		JWTClaimsSet jwtClaimsSet = signedJWT.getJWTClaimsSet();
 
+		String installationId = jwtClaimsSet.getStringClaim("installationId");
+
+		_validateNotNull("installation ID", installationId);
+
 		Environment environment = _getSigningEnvironment(
-			jwtClaimsSet.getStringClaim("installationId"), signedJWT);
+			installationId, signedJWT);
 
 		if (environment == null) {
 			return _toResponseEntity(
@@ -483,17 +484,13 @@ public class DXPEnvironmentsRestController extends OneBaseRestController {
 			"\\s", ""
 		);
 
-		if (Validator.isNull(activationCode) ||
-			Validator.isNull(activationToken)) {
-
-			return _toResponseEntity(
-				HttpStatus.BAD_REQUEST,
-				"The activation code and the activation token are required");
-		}
-
 		String dxpVersion = jsonObject.optString("dxpVersion");
 
-		_verifyDXPVersion(dxpVersion);
+		_validateNotNull("activation code", activationCode);
+		_validateNotNull("activation token", activationToken);
+		_validateNotNull("DXP version", dxpVersion);
+
+		_validateDXPVersion(dxpVersion);
 
 		SignedJWT signedJWT = null;
 
@@ -509,17 +506,17 @@ public class DXPEnvironmentsRestController extends OneBaseRestController {
 				"The activation token is not valid");
 		}
 
-		_jwtSignatureValidator.validateOfflineSignature(signedJWT);
-
 		JWTClaimsSet jwtClaimsSet = signedJWT.getJWTClaimsSet();
 
 		String installationId = jwtClaimsSet.getStringClaim("installationId");
 		String publicKey = jwtClaimsSet.getStringClaim("publicKey");
 
-		if (!_isInstallationPublicKey(installationId, publicKey)) {
-			throw new InvalidSignatureException(
-				"The installation ID does not match the public key");
-		}
+		_validateNotNull("installation ID", installationId);
+		_validateNotNull("public key", publicKey);
+
+		_jwtSignatureValidator.validateOfflineSignature(signedJWT);
+
+		_validateInstallationPublicKey(installationId, publicKey);
 
 		return _keyedLock.withLock(
 			_getActivationCodeLockKey(activationCode),
@@ -1140,10 +1137,6 @@ public class DXPEnvironmentsRestController extends OneBaseRestController {
 			String installationId, SignedJWT signedJWT)
 		throws Exception {
 
-		if (Validator.isNull(installationId)) {
-			return null;
-		}
-
 		List<Environment> activeEnvironments =
 			_environmentService.getDXPEnvironmentsByInstallationId(
 				EnvironmentConstants.ACTIVATION_MODE_ONLINE,
@@ -1284,21 +1277,6 @@ public class DXPEnvironmentsRestController extends OneBaseRestController {
 			EnvironmentConstants.ACTIVATION_STATUS_INACTIVE);
 	}
 
-	private boolean _isInstallationPublicKey(
-		String installationId, String publicKey) {
-
-		if (Validator.isNull(installationId) || Validator.isNull(publicKey)) {
-			return false;
-		}
-
-		Base64.Decoder decoder = Base64.getDecoder();
-
-		UUID uuid = UUID.nameUUIDFromBytes(
-			decoder.decode(JWTSignatureValidator.toBase64PublicKey(publicKey)));
-
-		return installationId.equalsIgnoreCase(uuid.toString());
-	}
-
 	private boolean _isPreferredEntitlement(
 		Entitlement entitlement1, Entitlement entitlement2) {
 
@@ -1371,7 +1349,7 @@ public class DXPEnvironmentsRestController extends OneBaseRestController {
 		}
 	}
 
-	private void _verifyDXPVersion(String dxpVersion) throws Exception {
+	private void _validateDXPVersion(String dxpVersion) throws Exception {
 		String quarterlyPatchRelease =
 			ProductVersion.extractQuarterlyPatchRelease(dxpVersion);
 
@@ -1391,18 +1369,39 @@ public class DXPEnvironmentsRestController extends OneBaseRestController {
 		}
 	}
 
-	private void _verifyInstallationId(
+	private void _validateInstallationId(
 			String installationId, JWTClaimsSet jwtClaimsSet)
 		throws Exception {
 
-		if (Validator.isNull(installationId) ||
-			!Objects.equals(
+		if (!Objects.equals(
 				installationId,
 				jwtClaimsSet.getStringClaim("installationId"))) {
 
 			throw new InvalidDXPRequestException(
 				"The installation ID does not match the signed installation " +
 					"ID");
+		}
+	}
+
+	private void _validateInstallationPublicKey(
+			String installationId, String publicKey)
+		throws Exception {
+
+		Base64.Decoder decoder = Base64.getDecoder();
+
+		UUID uuid = UUID.nameUUIDFromBytes(
+			decoder.decode(JWTSignatureValidator.toBase64PublicKey(publicKey)));
+
+		if (!installationId.equalsIgnoreCase(uuid.toString())) {
+			throw new InvalidSignatureException(
+				"The installation ID does not match the public key");
+		}
+	}
+
+	private void _validateNotNull(String name, String value) throws Exception {
+		if (Validator.isNull(value)) {
+			throw new InvalidDXPRequestException(
+				"The " + name + " is required");
 		}
 	}
 

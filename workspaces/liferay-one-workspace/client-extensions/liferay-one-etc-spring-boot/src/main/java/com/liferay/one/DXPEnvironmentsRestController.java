@@ -12,6 +12,7 @@ import com.liferay.one.constants.EnvironmentConstants;
 import com.liferay.one.constants.LicenseVersion;
 import com.liferay.one.constants.ProductVersion;
 import com.liferay.one.exception.ExpiredActivationTokenException;
+import com.liferay.one.exception.InvalidDXPRequestException;
 import com.liferay.one.exception.InvalidSignatureException;
 import com.liferay.one.license.LicenseKeyExporter;
 import com.liferay.one.license.LicenseKeyGenerator;
@@ -185,6 +186,15 @@ public class DXPEnvironmentsRestController extends OneBaseRestController {
 		return new ResponseEntity<>(jsonObject.toString(), HttpStatus.OK);
 	}
 
+	@ExceptionHandler(InvalidDXPRequestException.class)
+	public ResponseEntity<?> handleException(
+		InvalidDXPRequestException invalidDXPRequestException) {
+
+		return _toResponseEntity(
+			HttpStatus.BAD_REQUEST, invalidDXPRequestException.getMessage(),
+			invalidDXPRequestException);
+	}
+
 	@ExceptionHandler(ParseException.class)
 	public ResponseEntity<?> handleException(ParseException parseException) {
 		if (_log.isWarnEnabled()) {
@@ -256,12 +266,7 @@ public class DXPEnvironmentsRestController extends OneBaseRestController {
 
 		JWTClaimsSet jwtClaimsSet = signedJWT.getJWTClaimsSet();
 
-		if (!_isSignedInstallationId(installationId, jwtClaimsSet)) {
-			return _toResponseEntity(
-				HttpStatus.BAD_REQUEST,
-				"The installation ID does not match the signed installation " +
-					"ID");
-		}
+		_verifyInstallationId(installationId, jwtClaimsSet);
 
 		String activationCode = jwtClaimsSet.getStringClaim("activationCode");
 
@@ -286,20 +291,11 @@ public class DXPEnvironmentsRestController extends OneBaseRestController {
 
 		JWTClaimsSet jwtClaimsSet = signedJWT.getJWTClaimsSet();
 
-		if (!_isSignedInstallationId(installationId, jwtClaimsSet)) {
-			return _toResponseEntity(
-				HttpStatus.BAD_REQUEST,
-				"The installation ID does not match the signed installation " +
-					"ID");
-		}
+		_verifyInstallationId(installationId, jwtClaimsSet);
 
 		String dxpVersion = jwtClaimsSet.getStringClaim("dxpVersion");
 
-		if (!_isEntitlementVersion(dxpVersion)) {
-			return _toResponseEntity(
-				HttpStatus.BAD_REQUEST,
-				"DXP version " + dxpVersion + " is not supported");
-		}
+		_verifyDXPVersion(dxpVersion);
 
 		Environment environment = _getSigningEnvironment(
 			installationId, signedJWT);
@@ -493,11 +489,7 @@ public class DXPEnvironmentsRestController extends OneBaseRestController {
 
 		String dxpVersion = jsonObject.optString("dxpVersion");
 
-		if (!_isEntitlementVersion(dxpVersion)) {
-			return _toResponseEntity(
-				HttpStatus.BAD_REQUEST,
-				"DXP version " + dxpVersion + " is not supported");
-		}
+		_verifyDXPVersion(dxpVersion);
 
 		SignedJWT signedJWT = null;
 
@@ -1285,26 +1277,6 @@ public class DXPEnvironmentsRestController extends OneBaseRestController {
 			EnvironmentConstants.ACTIVATION_STATUS_INACTIVE);
 	}
 
-	private boolean _isEntitlementVersion(String dxpVersion) {
-		String quarterlyPatchRelease =
-			ProductVersion.extractQuarterlyPatchRelease(dxpVersion);
-
-		if (Validator.isNull(quarterlyPatchRelease)) {
-			return false;
-		}
-
-		Matcher matcher = ProductVersion.getQuarterlyReleaseMatcher(
-			quarterlyPatchRelease);
-
-		if (!matcher.find() ||
-			(GetterUtil.getInteger(matcher.group(1)) < _ENTITLEMENT_YEAR)) {
-
-			return false;
-		}
-
-		return true;
-	}
-
 	private boolean _isInstallationPublicKey(
 		String installationId, String publicKey) {
 
@@ -1335,21 +1307,6 @@ public class DXPEnvironmentsRestController extends OneBaseRestController {
 		}
 
 		return _endsAfter(entitlement1, entitlement2);
-	}
-
-	private boolean _isSignedInstallationId(
-			String installationId, JWTClaimsSet jwtClaimsSet)
-		throws Exception {
-
-		if (Validator.isNotNull(installationId) &&
-			Objects.equals(
-				installationId,
-				jwtClaimsSet.getStringClaim("installationId"))) {
-
-			return true;
-		}
-
-		return false;
 	}
 
 	private JSONObject _toActivationCodeJSONObject(Environment environment) {
@@ -1404,6 +1361,41 @@ public class DXPEnvironmentsRestController extends OneBaseRestController {
 						environment.getExternalReferenceCode(),
 					exception);
 			}
+		}
+	}
+
+	private void _verifyDXPVersion(String dxpVersion) throws Exception {
+		String quarterlyPatchRelease =
+			ProductVersion.extractQuarterlyPatchRelease(dxpVersion);
+
+		if (Validator.isNull(quarterlyPatchRelease)) {
+			throw new InvalidDXPRequestException(
+				"DXP version " + dxpVersion + " is not supported");
+		}
+
+		Matcher matcher = ProductVersion.getQuarterlyReleaseMatcher(
+			quarterlyPatchRelease);
+
+		if (!matcher.find() ||
+			(GetterUtil.getInteger(matcher.group(1)) < _ENTITLEMENT_YEAR)) {
+
+			throw new InvalidDXPRequestException(
+				"DXP version " + dxpVersion + " is not supported");
+		}
+	}
+
+	private void _verifyInstallationId(
+			String installationId, JWTClaimsSet jwtClaimsSet)
+		throws Exception {
+
+		if (Validator.isNull(installationId) ||
+			!Objects.equals(
+				installationId,
+				jwtClaimsSet.getStringClaim("installationId"))) {
+
+			throw new InvalidDXPRequestException(
+				"The installation ID does not match the signed installation " +
+					"ID");
 		}
 	}
 

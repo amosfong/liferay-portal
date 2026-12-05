@@ -644,12 +644,11 @@ public class DXPEnvironmentsRestControllerTest {
 				"/dxp/products/" + _PRODUCT_EXTERNAL_REFERENCE_CODE +
 					"/virtual-entry/" + _VIRTUAL_ENTRY_ID + "/download"
 			));
-		Assertions.assertEquals(
-			EnvironmentConstants.MANIFEST_STATUS_ACTIVE,
-			addOnJSONObject.getString("status"));
+		Assertions.assertFalse(addOnJSONObject.has("status"));
 		Assertions.assertFalse(addOnJSONObject.has("terminationStatus"));
 
 		Assertions.assertFalse(jsonObject.has("dxpTerminationStatus"));
+		Assertions.assertFalse(jsonObject.has("status"));
 
 		String licenseXML = new String(
 			Base64.getDecoder(
@@ -665,6 +664,8 @@ public class DXPEnvironmentsRestControllerTest {
 			licenseXML.contains("<license-version>7</license-version>"));
 		Assertions.assertTrue(
 			licenseXML.contains("<product-id>" + _APP_ENTRY_UUID));
+		Assertions.assertEquals(
+			2, StringUtil.count(licenseXML, "<status>active</status>"));
 
 		String portalLicenseXML = _getPortalLicenseXML(licenseXML);
 
@@ -686,13 +687,20 @@ public class DXPEnvironmentsRestControllerTest {
 		String key = _getPortalLicenseKey(licenseXML);
 
 		Assertions.assertEquals(
-			_encryptPortalLicenseKey(licenseXML, _INSTALLATION_ID), key);
+			_encryptPortalLicenseKey(
+				licenseXML, _INSTALLATION_ID,
+				EnvironmentConstants.LICENSE_STATUS_ACTIVE),
+			key);
 		Assertions.assertNotEquals(
-			_encryptPortalLicenseKey(licenseXML, "ANOTHER-INSTALLATION"), key);
-
-		Assertions.assertEquals(
-			EnvironmentConstants.MANIFEST_STATUS_ACTIVE,
-			jsonObject.getString("status"));
+			_encryptPortalLicenseKey(
+				licenseXML, "ANOTHER-INSTALLATION",
+				EnvironmentConstants.LICENSE_STATUS_ACTIVE),
+			key);
+		Assertions.assertNotEquals(
+			_encryptPortalLicenseKey(
+				licenseXML, _INSTALLATION_ID,
+				EnvironmentConstants.LICENSE_STATUS_DEACTIVATED),
+			key);
 
 		Mockito.verify(
 			_environmentService
@@ -818,9 +826,7 @@ public class DXPEnvironmentsRestControllerTest {
 		JSONObject jsonObject = new JSONObject(
 			(String)responseEntity.getBody());
 
-		Assertions.assertEquals(
-			EnvironmentConstants.MANIFEST_STATUS_ACTIVE,
-			jsonObject.getString("status"));
+		Assertions.assertTrue(jsonObject.has("licenseXML"));
 	}
 
 	@Test
@@ -850,16 +856,27 @@ public class DXPEnvironmentsRestControllerTest {
 		JSONObject jsonObject = new JSONObject(
 			(String)responseEntity.getBody());
 
-		Assertions.assertEquals(
-			0,
-			jsonObject.getJSONArray(
-				"add-ons"
-			).length());
 		Assertions.assertFalse(jsonObject.has("dxpTerminationStatus"));
-		Assertions.assertFalse(jsonObject.has("licenseXML"));
+		Assertions.assertFalse(jsonObject.has("status"));
+
+		String licenseXML = new String(
+			Base64.getDecoder(
+			).decode(
+				jsonObject.getString("licenseXML")
+			),
+			StandardCharsets.UTF_8);
+
+		Assertions.assertTrue(
+			_getPortalLicenseXML(
+				licenseXML
+			).contains(
+				"<status>deactivated</status>"
+			));
 		Assertions.assertEquals(
-			EnvironmentConstants.MANIFEST_STATUS_DEACTIVATED,
-			jsonObject.getString("status"));
+			_encryptPortalLicenseKey(
+				licenseXML, _INSTALLATION_ID,
+				EnvironmentConstants.LICENSE_STATUS_DEACTIVATED),
+			_getPortalLicenseKey(licenseXML));
 
 		Mockito.verify(
 			_environmentService
@@ -996,9 +1013,7 @@ public class DXPEnvironmentsRestControllerTest {
 			).length());
 		Assertions.assertFalse(jsonObject.has("dxpTerminationStatus"));
 		Assertions.assertFalse(jsonObject.has("licenseXML"));
-		Assertions.assertEquals(
-			EnvironmentConstants.MANIFEST_STATUS_INACTIVE,
-			jsonObject.getString("status"));
+		Assertions.assertFalse(jsonObject.has("status"));
 	}
 
 	@Test
@@ -1153,6 +1168,7 @@ public class DXPEnvironmentsRestControllerTest {
 		Assertions.assertTrue(
 			licenseXML.contains(
 				"<installation-id>" + installationId + "</installation-id>"));
+		Assertions.assertTrue(licenseXML.contains("<status>active</status>"));
 	}
 
 	@Test
@@ -1441,7 +1457,7 @@ public class DXPEnvironmentsRestControllerTest {
 	}
 
 	private String _encryptPortalLicenseKey(
-			String licenseXML, String installationId)
+			String licenseXML, String installationId, String status)
 		throws Exception {
 
 		return KeyGenerator.encrypt(
@@ -1451,7 +1467,7 @@ public class DXPEnvironmentsRestControllerTest {
 				"Sizing 3", "DXP Production", LicenseConstants.TYPE_PRODUCTION,
 				"7", 1, 0, _ENVIRONMENT_EXTERNAL_REFERENCE_CODE,
 				"DXP Production", LicenseConstants.PRODUCT_ID_PORTAL, "2027.Q1",
-				_getLicenseDate(licenseXML, "start-date"), null));
+				_getLicenseDate(licenseXML, "start-date"), status));
 	}
 
 	private KeyPair _generateKeyPair() throws Exception {

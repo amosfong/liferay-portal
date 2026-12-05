@@ -630,14 +630,6 @@ public class DXPEnvironmentsRestController extends OneBaseRestController {
 				activationCode);
 
 		if (environment == null) {
-			if (_log.isWarnEnabled()) {
-				_log.warn(
-					StringBundler.concat(
-						"No DXP environment exists for activation code ",
-						activationCode, " requested by installation ",
-						installationId));
-			}
-
 			return _toResponseEntity(
 				HttpStatus.NOT_FOUND, "The activation code was not found");
 		}
@@ -652,8 +644,8 @@ public class DXPEnvironmentsRestController extends OneBaseRestController {
 				EnvironmentConstants.ACTIVATION_STATUS_PENDING)) {
 
 			if (_isActivatedOnline(environment, installationId, publicKey)) {
-				if (_log.isInfoEnabled()) {
-					_log.info(
+				if (_log.isDebugEnabled()) {
+					_log.debug(
 						StringBundler.concat(
 							"DXP environment ",
 							environment.getExternalReferenceCode(),
@@ -688,8 +680,8 @@ public class DXPEnvironmentsRestController extends OneBaseRestController {
 			EnvironmentConstants.ACTIVATION_MODE_ONLINE, environment.getId(),
 			installationId, publicKey);
 
-		if (_log.isInfoEnabled()) {
-			_log.info(
+		if (_log.isDebugEnabled()) {
+			_log.debug(
 				StringBundler.concat(
 					"Activated online DXP environment ",
 					environment.getExternalReferenceCode(),

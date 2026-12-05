@@ -32,6 +32,14 @@ public class EnvironmentConstants {
 
 	public static final String LICENSE_STATUS_DEACTIVATED = "deactivated";
 
+	public static final String LICENSE_STATUS_EXPIRED = "expired";
+
+	public static final String LICENSE_STATUS_SUSPENDED = "suspended";
+
+	public static final String LICENSE_STATUS_TERMINATED = "terminated";
+
+	public static final String LICENSE_STATUS_UNACTIVATED = "unactivated";
+
 	public static final String OFFERING_AI_HUB = "AI Hub";
 
 	public static final String OFFERING_ANALYTICS_CLOUD = "Analytics Cloud";
